@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>BrandCraft AI</title>
+    <meta charset="UTF-8" />
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            padding: 40px;
+            max-width: 900px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        .section {
+            background: white;
+            padding: 25px;
+            margin-top: 25px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        ul {
+            margin-top: 20px;
+            padding-left: 20px;
+        }
+
+        li {
+            margin-bottom: 12px;
+        }
+
+        .brand-card {
+            padding: 12px;
+            margin-top: 10px;
+            background: #eef2ff;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .brand-card:hover {
+            background: #dbeafe;
+        }
+
+        .selected {
+            background: #c7d2fe !important;
+            font-weight: bold;
+        }
+
+        .loading {
+            color: gray;
+            font-style: italic;
+        }
+
+        .blog-output {
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>🚀 BrandCraft AI</h1>
+
+<!-- Brand Generator -->
+<div class="section">
+    <h2>Generate Brand Names</h2>
+
+    <input id="keywords" placeholder="Enter keywords (AI, Finance, Health)" />
+    <input id="tone" placeholder="Tone (modern, luxury, tech)" />
+
+    <button onclick="generateBrands()">Generate Brands</button>
+
+    <div id="brandResults"></div>
+</div>
+
+<!-- Blog Generator -->
+<div class="section">
+    <h2>Build Website Blog</h2>
+
+    <textarea id="intention"
+        rows="4"
+        placeholder="Enter your startup intention..."></textarea>
+
+    <button onclick="generateSuggestions()">Get Strategic Suggestions</button>
+
+    <ul id="suggestionList"></ul>
+
+    <button onclick="generateBlog()">Generate Final Blog</button>
+
+    <div id="blogResult"></div>
+</div>
+
+<script>
+
+let selectedBrand = null;
+let selectedSuggestions = [];
+
+/* -----------------------
+   Generate Brand Names
+------------------------ */
+async function generateBrands() {
+
+    const keywords = document.getElementById("keywords").value;
+    const tone = document.getElementById("tone").value;
+
+    document.getElementById("brandResults").innerHTML =
+        "<div class='loading'>Generating brands...</div>";
+
+    const response = await fetch("http://127.0.0.1:8000/generate-brand", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ keywords, tone })
+    });
+
+    const data = await response.json();
+
+    renderBrands(data.brands);
+}
+
+function renderBrands(brands) {
+
+    const container = document.getElementById("brandResults");
+    container.innerHTML = "";
+
+    brands.forEach(name => {
+
+        const div = document.createElement("div");
+        div.className = "brand-card";
+        div.innerText = name;
+
+        div.onclick = () => {
+            selectedBrand = name;
+
+            document.querySelectorAll(".brand-card")
+                .forEach(c => c.classList.remove("selected"));
+
+            div.classList.add("selected");
+        };
+
+        container.appendChild(div);
+    });
+}
+
+/* -----------------------
+   Generate Suggestions
+------------------------ */
+async function generateSuggestions() {
+
+    if (!selectedBrand) {
+        alert("Select a brand first.");
+        return;
+    }
+
+    const intention = document.getElementById("intention").value;
+
+    if (!intention) {
+        alert("Enter startup intention.");
+        return;
+    }
+
+    document.getElementById("suggestionList").innerHTML =
+        "<li class='loading'>Generating suggestions...</li>";
+
+    const response = await fetch("http://127.0.0.1:8000/generate-suggestions", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            brand_name: selectedBrand,
+            intention: intention
+        })
+    });
+
+    const data = await response.json();
+
+    selectedSuggestions = data.suggestions;
+    renderSuggestions(data.suggestions);
+}
+
+function renderSuggestions(suggestions) {
+
+    const list = document.getElementById("suggestionList");
+    list.innerHTML = "";
+
+    suggestions.forEach((item) => {
+
+        const li = document.createElement("li");
+
+        li.innerHTML = `
+            <label>
+                <input type="checkbox"
+                    checked
+                    value="${item}"
+                    onchange="updateSelected()" />
+                ${item}
+            </label>
+        `;
+
+        list.appendChild(li);
+    });
+}
+
+function updateSelected() {
+
+    const checkboxes =
+        document.querySelectorAll("#suggestionList input[type='checkbox']");
+
+    selectedSuggestions = [];
+
+    checkboxes.forEach(cb => {
+        if (cb.checked) {
+            selectedSuggestions.push(cb.value);
+        }
+    });
+}
+
+/* -----------------------
+   Generate Final Blog
+------------------------ */
+async function generateBlog() {
+
+    if (!selectedBrand) {
+        alert("Select a brand first.");
+        return;
+    }
+
+    const intention = document.getElementById("intention").value;
+
+    if (!intention) {
+        alert("Enter startup intention.");
+        return;
+    }
+
+    updateSelected();
+
+    document.getElementById("blogResult").innerHTML =
+        "<div class='loading'>Generating blog...</div>";
+
+    const response = await fetch("http://127.0.0.1:8000/generate-blog", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            brand_name: selectedBrand,
+            intention: intention,
+            selected_points: selectedSuggestions
+        })
+    });
+
+    const data = await response.json();
+
+    document.getElementById("blogResult").innerHTML =
+        `<div class="blog-output">
+            ${data.blog_content.replace(/\n/g, "<br>")}
+        </div>`;
+}
+
+</script>
+
+</body>
+</html>
